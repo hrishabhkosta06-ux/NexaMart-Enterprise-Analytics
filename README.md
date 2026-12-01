@@ -46,7 +46,7 @@ The data is generated for learning and portfolio demonstration and does not repr
 ## Project Workflow
 
 1. Generate related business datasets using Python.
-2 bie. Save generated datasets as CSV files.
+2. Save generated datasets as CSV files.
 3. Load the datasets into Snowflake.
 4. Create SQL analytical views for reporting.
 5. Connect Power BI to the Snowflake views.
@@ -78,6 +78,7 @@ Sales targets are planned independently of actual transaction outcomes.
 
 | View | Purpose |
 |---|---|
+| `VW_SALES_FINANCIALS` | Completed-order line revenue, discounts, cost and gross profit |
 | `VW_SALES_MASTER` | Transaction-level sales analysis with business dimensions |
 | `VW_RETURNS` | Returns and refund reporting |
 | `VW_MONTHLY_SALES_KPI` | Monthly sales KPI reporting |
@@ -146,25 +147,17 @@ A calculated `DimDate` table supports date filtering and chronological month sor
 
 ### Python Checks Included
 
-`validate_order_items.py` checks:
+`validation/validate_all_tables.py` checks all nine generated CSV datasets:
 
-- Unique order-item, order and product identifiers.
-- Missing values in orders and order items.
-- Valid order and product references.
-- Duplicate products within an order.
-- Positive quantities and valid financial inputs.
-- Supported order statuses and completed-order revenue recognition.
-- Financial reconciliation using `Decimal` arithmetic.
-- Orders occurring on or after product launch dates.
+- Required columns, primary keys, duplicate rows and missing values.
+- All nine foreign-key relationships and dimension business rules.
+- Order dates, customer acquisition and product availability.
+- Positive quantities, price inputs and completed-order revenue.
+- Revenue, discounts, cost and gross profit using Decimal arithmetic.
+- Return windows, quantities, refund amounts and snapshot cutoffs.
+- Complete target coverage: 36 months × 4 regions.
 
-`validate_profitability.py` analyses:
-
-- Loss-making completed order lines.
-- Category-level revenue, profit and margins.
-- Profitability across discount bands.
-- Loss severity and the largest loss-making lines.
-
-Profitability diagnostics are separate from data-quality pass/fail checks.
+The full generation sequence and audit were executed successfully. See [validation results](docs/validation_results.txt). Negative-profit lines and refund-processing SLA breaches are reported as business diagnostics; they do not fail the data-quality audit.
 
 ### Dashboard Reconciliation Performed
 
@@ -208,7 +201,7 @@ These findings describe the synthetic dataset.
 |---|---|
 | `src/` | Python data-generation scripts |
 | `config/generation_config.py` | Shared generation settings |
-| `validation/` | Financial validation and profitability scripts |
+| `validation/` | Comprehensive source-data and financial audit |
 | `SQL/` | Analytical view definitions and validation SQL |
 | `Screenshots/` | Report screenshots |
 | `NexaMart_Enterprise_Dashboard_Final.pbix` | Final Power BI report |
@@ -229,26 +222,42 @@ Generated CSV inputs are stored locally in `Data/`; check their availability bef
 
 GitHub displays report screenshots; it does not run the interactive PBIX file.
 
-### Run Python Validation
+### Generate Data and Run Validation
 
-Install dependencies:
+From the project root, install dependencies and run the scripts in this order:
 
 ```bash
 python -m pip install -r requirements.txt
+python src/generate_regions.py
+python src/generate_geography.py
+python src/generate_sales_channels.py
+python src/generate_products.py
+python src/generate_customers.py
+python src/generate_orders.py
+python src/generate_order_items.py
+python src/generate_returns.py
+python src/generate_sales_targets.py
+python validation/validate_all_tables.py
 ```
 
-With the required CSV files available in `Data/`, run from the project root:
+The generators create `Data/` locally. Do not use alphabetical execution order because scripts depend on earlier CSV outputs. Use the supplied configuration to reproduce the documented results.
 
-```bash
-python validation/validate_order_items.py
-python validation/validate_profitability.py
-```
+### Snowflake Setup
+
+1. Create database `NEXAMART_DB` with `RAW` and `ANALYTICS` schemas.
+2. Create the nine source tables in `RAW`, matching generated CSV headers and appropriate date, numeric and text types; load each corresponding CSV.
+3. Select `NEXAMART_DB.ANALYTICS` as the worksheet context.
+4. Run view scripts in order: `00_sales_financials_view.sql`, `01_sales_master_view.sql`, `02_returns_view.sql`, `03_sales_vs_target_view.sql`, then `04_monthly_sales_kpi_view.sql`.
+5. Run `SQL/sales_vs_target_validation.sql` to reconcile target totals.
+6. Update the Power BI Snowflake server and warehouse settings and sign in with your own account before refreshing.
+
+The repository includes analytical views; source-table DDL and an automated Snowflake loading pipeline are not included.
 
 ## Scope and Limitations
 
 - The project uses synthetic data.
 - SQL view definitions require underlying source tables and data loading.
-- Python validation scripts are included; their execution results are not documented here.
+- Python generation and the source-data audit were executed successfully; Snowflake setup and Power BI refresh require your own environment.
 - Automated refresh, deployment pipelines and row-level security are outside the documented implementation.
 - Refreshing the Power BI report requires access to the corresponding Snowflake objects.
 
