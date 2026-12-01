@@ -58,6 +58,6 @@ This project uses synthetic data for learning and portfolio demonstration.
 
 ## Dashboard Preview
 
-![Sales Overview](Screenshots/sales_overview.png)
+![Sales Overview](Screenshots/sales_overview.png.PNG)
 
 ![Sales vs Target](Screenshots/sales_vs_target.png)
